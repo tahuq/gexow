@@ -1,101 +1,97 @@
 # gexow
 
-Use gexow when you want line count on calendar files to fail loudly in CI instead of quietly in production.
+gexow handles repeat key for INI and config files with no configuration and no third-party packages.
 
-Line count checks for calendar files (typescript, single file, no dependencies)
+gexow - repeat key for INI and config files, in Python
 
+## More docs
 
-## Documentation
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about line count
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/tahuq/gexow/releases) and [wiki](https://github.com/tahuq/gexow/wiki)
-
-## Setup
+## Running it
 
 ```sh
-npm install github:tahuq/gexow
-```
-
-Zero dependencies; requires Node 20 or newer.
-
-## Quick start
-
-```sh
-npx gexow sample.ical
+python -m gexow sample.ini
 ```
 
 From code:
 
-```ts
-import { run } from "./index";
+```python
+from main import run
 
-process.exitCode = run(["--json", "sample.ical"]);
+code = run(["--write", "sample.ini"])
+raise SystemExit(code)
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## Command-line options
+## Motivation
+
+Background. Section names may or may not be case-sensitive. On top of that, keys outside any section are accepted by some parsers and rejected by others.
+
+## Getting it
+
+```sh
+pip install git+https://github.com/tahuq/gexow
+```
+
+Single file, standard library only. Works on Python 3.10 or newer.
+
+## What it catches
+
+- There is no INI standard; every parser picks its own comment and escape rules.
+- Inline comments after a value are part of the value for some parsers.
+- Repeated keys either override, append or raise, depending on the library.
+- Line continuation with leading whitespace is a Python configparser feature.
+
+## Flags
 
 | Option | Effect |
 |---|---|
-| `--json` | emit a JSON array of findings |
-| `--stop` | halt after the first failing check |
-| `--first N` | check only the first N events |
-| `--from-stdin` | take input on standard input |
+| `-` | read from stdin |
+| `--write` | save a repaired copy as <input>.fixed |
+| `--format ndjson` | one JSON object per finding |
+| `--limit N` | inspect at most N settings |
 
-## The problem
+## Known gaps
 
-All-day events use DATE values, not midnight date-times. That alone justifies a check. Add the fact that UID collisions make clients merge unrelated events.
+Speed is secondary to correct, repeatable results.
 
-## Checks
+## Questions
 
-- Exceptions to a recurrence are stored as separate RECURRENCE-ID events.
-- Lines longer than 75 octets must be folded.
-- Recurrence rules with time zones expand differently across DST changes.
+**Is the ordering deterministic?**
+Findings are ordered by position, then by rule name.
 
-## Common questions
-
-**Same input, same output?**
-Yes, byte for byte.
-
-**Does it touch the original calendar files?**
-Never. Fixes, if requested, go to a new file.
+**How big can inputs be?**
+Inputs are processed setting by setting, so size is bounded by disk, not memory.
 
 
-## Reporting issues
+## Helping out
 
-Pull requests should add a test that fails before the fix.
+If it mis-reports something, attach the input; that is all I need.
 
-## Reference
+## Notes on INI and config files
 
-All-day events use DATE values, not midnight date-times. UID collisions make clients merge unrelated events. Exceptions to a recurrence are stored as separate RECURRENCE-ID events. Lines longer than 75 octets must be folded. Recurrence rules with time zones expand differently across DST changes. VTIMEZONE blocks can disagree with the current IANA rules.
+Section names may or may not be case-sensitive. Keys outside any section are accepted by some parsers and rejected by others. There is no INI standard; every parser picks its own comment and escape rules. Inline comments after a value are part of the value for some parsers. Repeated keys either override, append or raise, depending on the library. Line continuation with leading whitespace is a Python configparser feature.
 
-## Example run
+## Sample output
 
 ```
-[WARN] gexow event=1 all-day events use DATE values, not midnight date-times
-[WARN] gexow event=2 UID collisions make clients merge unrelated events
-[FIXABLE] gexow event=3 exceptions to a recurrence are stored as separate RECURRENCE
-[OK] gexow event=4 lines longer than 75 octets must be folded
-[FIXABLE] gexow event=5 recurrence rules with time zones expand differently across D
-[FIXABLE] gexow event=6 VTIMEZONE blocks can disagree with the current IANA rules
-[FIXABLE] gexow event=7 all-day events use DATE values, not midnight date-times
-[WARN] gexow event=8 UID collisions make clients merge unrelated events
-[OK] gexow event=9 exceptions to a recurrence are stored as separate RECURRENCE
+gexow [repair] setting #1: section names may or may not be case-sensitive
+gexow [pass] setting #2: keys outside any section are accepted by some parsers and re
+gexow [repair] setting #3: there is no INI standard; every parser picks its own comment
+gexow [note] setting #4: inline comments after a value are part of the value for some
 ```
 
-## How it is tested
+## Tests
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
 
-## Principles
+## Choices made
 
-Unclear input is flagged rather than interpreted. Results on stdout, errors on stderr. Fails closed; options open it up.
+Flags only, no config file. Output is ordered and reproducible. Ambiguity is reported, never guessed.
 
-## Releases
+## History
 
-- 0.1.0 published as a GitHub release.
+- main: work in progress.
